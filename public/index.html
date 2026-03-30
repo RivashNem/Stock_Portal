@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>NEM / WH Yard Stock Portal</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        margin: 0;
+        background: #0f172a;
+        color: #e5e7eb;
+      }
+      header {
+        padding: 1rem 2rem;
+        background: #020617;
+        border-bottom: 1px solid #1f2937;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        position: sticky;
+        top: 0;
+        z-index: 10;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 1.4rem;
+      }
+      header span {
+        font-size: 0.85rem;
+        color: #9ca3af;
+      }
+      main {
+        padding: 1rem 2rem 2rem;
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: center;
+        margin-bottom: 1.5rem;
+      }
+      .filter-group {
+        background: #020617;
+        border-radius: 999px;
+        padding: 0.25rem;
+        display: inline-flex;
+        border: 1px solid #1f2937;
+      }
+      .filter-button {
+        border: none;
+        background: transparent;
+        color: #9ca3af;
+        padding: 0.4rem 0.9rem;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: all 0.15s ease-out;
+      }
+      .filter-button.active {
+        background: #22c55e;
+        color: #022c22;
+        font-weight: 600;
+      }
+      .filter-button.nem.active {
+        background: #facc15;
+        color: #1f2937;
+      }
+      .filter-button.wh.active {
+        background: #3b82f6;
+        color: #e5e7eb;
+      }
+      .filter-button.cons.active {
+        background: #a855f7;
+        color: #e5e7eb;
+      }
+      .search-box {
+        flex: 1 1 220px;
+        max-width: 240px;
+        min-width: 0;
+      }
+      .search-inner {
+        position: relative;
+        width: 100%;
+      }
+      .search-clear {
+        position: absolute;
+        right: 0.35rem;
+        top: 50%;
+        transform: translateY(-50%);
+        border: none;
+        background: transparent;
+        color: #9ca3af;
+        cursor: pointer;
+        font-size: 1.2rem;
+        line-height: 1;
+        padding: 0.1rem 0.35rem;
+      }
+      .search-input-with-clear {
+        padding-right: 2.0rem;
+      }
+      .search-input {
+        width: 85%;
+        background: #020617;
+        border: 1px solid #1f2937;
+        border-radius: 999px;
+        padding: 0.45rem 0.9rem;
+        color: #e5e7eb;
+        outline: none;
+      }
+      .search-input::placeholder {
+        color: #6b7280;
+      }
+      .sort-group {
+        background: #020617;
+        border-radius: 999px;
+        padding: 0.25rem;
+        display: inline-flex;
+        border: 1px solid #1f2937;
+      }
+      .summary {
+        flex: 1 1 320px;
+        min-width: 0;
+        font-size: 0.9rem;
+        color: #9ca3af;
+        white-space: normal;
+      }
+
+      @media (max-width: 920px) {
+        .controls {
+          align-items: flex-start;
+        }
+        .search-box {
+          flex: 1 1 100%;
+          max-width: 100%;
+          min-width: 0;
+        }
+        .summary {
+          flex: 1 1 100%;
+          min-width: 0;
+          white-space: normal;
+        }
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 1.25rem;
+      }
+      .card {
+        background: #020617;
+        border-radius: 0.75rem;
+        border: 1px solid #1f2937;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        cursor: pointer;
+        transition: transform 0.12s ease-out, box-shadow 0.12s ease-out, border-color 0.12s ease-out;
+      }
+      .card:hover {
+        transform: translateY(-2px);
+        border-color: #22c55e;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      }
+      .card-img-wrapper {
+        position: relative;
+        aspect-ratio: 4 / 3;
+        background: #111827;
+        overflow: hidden;
+      }
+      .card-img-wrapper img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .badge-owner {
+        position: absolute;
+        top: 0.5rem;
+        left: 0.5rem;
+        padding: 0.2rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+      .badge-owner.nem {
+        background: rgba(250, 204, 21, 0.12);
+        color: #facc15;
+        border: 1px solid rgba(250, 204, 21, 0.4);
+      }
+      .badge-owner.wh {
+        background: rgba(59, 130, 246, 0.12);
+        color: #60a5fa;
+        border: 1px solid rgba(59, 130, 246, 0.4);
+      }
+      .badge-owner.cons {
+        background: rgba(168, 85, 247, 0.12);
+        color: #c4b5fd;
+        border: 1px solid rgba(168, 85, 247, 0.4);
+      }
+      .badge-date {
+        position: absolute;
+        bottom: 0.5rem;
+        right: 0.5rem;
+        padding: 0.2rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        background: rgba(15, 23, 42, 0.8);
+        color: #e5e7eb;
+        border: 1px solid #1f2937;
+      }
+      .card-body {
+        padding: 0.75rem 0.85rem 0.85rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+      }
+      .title {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: #f9fafb;
+      }
+      .subtitle {
+        font-size: 0.8rem;
+        color: #9ca3af;
+      }
+      .meta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        font-size: 0.75rem;
+      }
+      .pill {
+        padding: 0.15rem 0.5rem;
+        border-radius: 999px;
+        background: #111827;
+        color: #e5e7eb;
+        border: 1px solid #1f2937;
+      }
+      .pill strong {
+        color: #9ca3af;
+        font-weight: 500;
+        margin-right: 0.2rem;
+      }
+      .empty-state {
+        text-align: center;
+        padding: 3rem 1rem;
+        color: #6b7280;
+      }
+      .empty-state span {
+        display: block;
+        margin-top: 0.5rem;
+      }
+
+      /* Modal */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.9);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 50;
+      }
+      .modal {
+        background: #020617;
+        border-radius: 1rem;
+        max-width: 1100px;
+        width: 100%;
+        max-height: 90vh;
+        overflow: hidden;
+        border: 1px solid #1f2937;
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 2fr);
+      }
+      .modal-img {
+        background: #020617;
+        border-right: 1px solid #1f2937;
+      }
+      .modal-img-inner {
+        position: relative;
+        padding: 0.5rem;
+        height: 100%;
+      }
+      .modal-img-inner img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        border-radius: 0.75rem;
+        background: #000;
+      }
+      .modal-content {
+        padding: 1rem 1.25rem 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .modal-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+        align-items: flex-start;
+      }
+      .modal-title {
+        font-size: 1.05rem;
+        font-weight: 600;
+        color: #f9fafb;
+      }
+      .modal-close {
+        border: none;
+        background: #111827;
+        color: #9ca3af;
+        border-radius: 999px;
+        width: 28px;
+        height: 28px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 1rem;
+      }
+      .modal-close:hover {
+        background: #1f2937;
+        color: #e5e7eb;
+      }
+      .detail-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.75rem;
+        font-size: 0.85rem;
+        padding: 0.25rem 0;
+      }
+      .detail-row span:first-child {
+        color: #9ca3af;
+      }
+      .detail-row span:last-child {
+        color: #e5e7eb;
+      }
+      .detail-notes {
+        margin-top: 0.4rem;
+        font-size: 0.8rem;
+        color: #d1d5db;
+        background: #020617;
+        border-radius: 0.5rem;
+        border: 1px solid #1f2937;
+        padding: 0.5rem 0.6rem;
+      }
+      .admin-hint {
+        margin-top: 0.75rem;
+        font-size: 0.75rem;
+        color: #6b7280;
+      }
+      .badge-owner-large {
+        padding: 0.2rem 0.7rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+      }
+      .badge-owner-large.nem {
+        background: rgba(250, 204, 21, 0.12);
+        color: #facc15;
+        border: 1px solid rgba(250, 204, 21, 0.4);
+      }
+      .badge-owner-large.wh {
+        background: rgba(59, 130, 246, 0.12);
+        color: #bfdbfe;
+        border: 1px solid rgba(59, 130, 246, 0.4);
+      }
+      .badge-owner-large.cons {
+        background: rgba(168, 85, 247, 0.12);
+        color: #ddd6fe;
+        border: 1px solid rgba(168, 85, 247, 0.4);
+      }
+      .badge-owner-large small {
+        color: #9ca3af;
+        font-weight: 400;
+      }
+      @media (max-width: 800px) {
+        main {
+          padding: 0.75rem 1rem 1.5rem;
+        }
+        .modal {
+          grid-template-columns: minmax(0, 1fr);
+          max-height: 92vh;
+        }
+        .modal-img {
+          border-right: none;
+          border-bottom: 1px solid #1f2937;
+          max-height: 280px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>NEM Yard Stock Portal</h1>
+        <span>New Earth Machinery &amp; WH Auctioneers yard stock overview</span>
+      </div>
+      <div style="text-align: right; font-size: 0.75rem; color: #6b7280;">
+        <div>Based on NEM and WH partnership</div>
+        <div>Public listing – admin entry via API</div>
+      </div>
+    </header>
+    <main>
+      <section class="controls">
+        <div class="filter-group" id="filter-group">
+          <button class="filter-button active" data-owner="all">All stock</button>
+          <button class="filter-button nem" data-owner="NEM">NEM only</button>
+          <button class="filter-button wh" data-owner="WH">WH only</button>
+          <button class="filter-button cons" data-owner="NEMCONS">NEM Cons only</button>
+        </div>
+        <div class="search-box">
+          <div class="search-inner">
+            <input
+              id="search-input"
+              class="search-input search-input-with-clear"
+              type="text"
+              placeholder="Search make, model, VIN or stock no..."
+            />
+            <button id="search-clear" class="search-clear" type="button" aria-label="Clear search">
+              &times;
+            </button>
+          </div>
+        </div>
+        <div class="sort-group" id="sort-group">
+          <button class="filter-button active" data-sort="mostDays">Most days in stock</button>
+          <button class="filter-button" data-sort="leastDays">Least days in stock</button>
+        </div>
+        <div class="summary" id="summary"></div>
+      </section>
+      <section id="stock-grid" class="grid"></section>
+      <div id="empty-state" class="empty-state" style="display: none;">
+        No items for this filter.
+        <span>Add stock via the <code>POST /api/stock</code> endpoint or by editing <code>stock-data.json</code>.</span>
+      </div>
+    </main>
+
+    <div id="modal-root" style="display: none;"></div>
+
+    <script>
+      const stockGrid = document.getElementById('stock-grid');
+      const summaryEl = document.getElementById('summary');
+      const emptyStateEl = document.getElementById('empty-state');
+      const modalRoot = document.getElementById('modal-root');
+      const filterGroup = document.getElementById('filter-group');
+      const sortGroup = document.getElementById('sort-group');
+      const searchInput = document.getElementById('search-input');
+      const searchClearBtn = document.getElementById('search-clear');
+
+      let currentOwnerFilter = 'all';
+      let stockItems = [];
+      let searchTerm = '';
+      let sortOrder = 'mostDays';
+
+      function normalizeSearchTerm(s) {
+        return String(s || '').trim().toLowerCase();
+      }
+
+      function getFilteredItems() {
+        const term = normalizeSearchTerm(searchTerm);
+        if (!term) return stockItems;
+        return stockItems.filter((item) => {
+          const fields = [
+            item.id,
+            item.stockNumber,
+            item.make,
+            item.model,
+            item.vin,
+          ].map((v) => String(v || '').toLowerCase());
+          return fields.some((f) => f && f.includes(term));
+        });
+      }
+
+      function getSortedFilteredItems() {
+        const items = [...getFilteredItems()];
+        items.sort((a, b) => {
+          const da = typeof a.daysInStock === 'number' ? a.daysInStock : Number(a.daysInStock);
+          const db = typeof b.daysInStock === 'number' ? b.daysInStock : Number(b.daysInStock);
+          const aMissing = !Number.isFinite(da);
+          const bMissing = !Number.isFinite(db);
+          // Missing invoice/days: always last, regardless of sort direction
+          if (aMissing && bMissing) return 0;
+          if (aMissing) return 1;
+          if (bMissing) return -1;
+          return sortOrder === 'leastDays' ? da - db : db - da;
+        });
+        return items;
+      }
+
+      function ownerLabel(owner) {
+        if (!owner) return 'Unknown';
+        const u = owner.toUpperCase();
+        if (u === 'NEM') return 'NEM Yard Stock';
+        if (u === 'WH') return 'WH Auctioneers Stock';
+        if (u === 'NEMCONS') return 'NEM Cons';
+        return u;
+      }
+
+      function formatDate(iso) {
+        if (!iso) return 'No date';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return 'No date';
+        return d.toLocaleDateString();
+      }
+
+      function buildImageUrl(imagePath) {
+        if (!imagePath) return '';
+        if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
+          return imagePath;
+        }
+        // Normalize Windows backslashes from Excel/imports.
+        imagePath = imagePath.replace(/\\/g, '/');
+        // Ensure there is no leading slash on the stored path before we prefix /images/
+        while (imagePath.startsWith('/')) {
+          imagePath = imagePath.slice(1);
+        }
+        return '/images/' + imagePath;
+      }
+
+      function renderSummary() {
+        const filteredItems = getSortedFilteredItems();
+        const total = filteredItems.length;
+        let label = 'All stock';
+        if (currentOwnerFilter === 'NEM') label = 'NEM only';
+        if (currentOwnerFilter === 'WH') label = 'WH only';
+        if (currentOwnerFilter === 'NEMCONS') label = 'NEM Cons only';
+        const sortLabel = sortOrder === 'leastDays' ? 'Least days first' : 'Most days first';
+        summaryEl.textContent = total
+          ? total + ' item' + (total === 1 ? '' : 's') + ' • ' + label + ' • ' + sortLabel
+          : 'No items loaded yet';
+      }
+
+      function renderGrid() {
+        const filteredItems = getSortedFilteredItems();
+        stockGrid.innerHTML = '';
+
+        if (!filteredItems.length) {
+          emptyStateEl.style.display = 'block';
+          return;
+        }
+        emptyStateEl.style.display = 'none';
+
+        filteredItems.forEach((item) => {
+          const card = document.createElement('article');
+          card.className = 'card';
+
+          const imgWrapper = document.createElement('div');
+          imgWrapper.className = 'card-img-wrapper';
+
+          const img = document.createElement('img');
+          const imgUrl = buildImageUrl(item.machineImagePath || item.imagePath || '');
+          img.src = imgUrl || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"300\"><rect width=\"100%\" height=\"100%\" fill=\"#020617\"/><text x=\"50%\" y=\"50%\" fill=\"#4b5563\" font-size=\"16\" text-anchor=\"middle\">No image</text></svg>');
+          img.alt = (item.make || '') + ' ' + (item.model || '');
+          imgWrapper.appendChild(img);
+
+          const ownerBadge = document.createElement('div');
+          const ownerUpper = String(item.owner || '').toUpperCase();
+          ownerBadge.className =
+            'badge-owner ' +
+            (ownerUpper === 'WH' ? 'wh' : ownerUpper === 'NEMCONS' ? 'cons' : 'nem');
+          ownerBadge.textContent = ownerUpper === 'WH' ? 'WH' : ownerUpper === 'NEMCONS' ? 'NEM Cons' : 'NEM';
+          imgWrapper.appendChild(ownerBadge);
+
+          const dateBadge = document.createElement('div');
+          dateBadge.className = 'badge-date';
+          dateBadge.textContent = formatDate(item.createdAt);
+          imgWrapper.appendChild(dateBadge);
+
+          const body = document.createElement('div');
+          body.className = 'card-body';
+
+          const title = document.createElement('div');
+          title.className = 'title';
+          const stockNumber = item.stockNumber ? ` [${item.stockNumber}]` : '';
+          title.textContent =
+            (item.make || 'Unknown make') + ' ' + (item.model || '') + stockNumber;
+          body.appendChild(title);
+
+          const subtitle = document.createElement('div');
+          subtitle.className = 'subtitle';
+          subtitle.textContent = item.vin ? 'VIN: ' + item.vin : 'VIN not captured';
+          body.appendChild(subtitle);
+
+          const metaRow = document.createElement('div');
+          metaRow.className = 'meta-row';
+
+          if (item.hours) {
+            const hoursPill = document.createElement('span');
+            hoursPill.className = 'pill';
+            hoursPill.innerHTML = '<strong>Hours</strong>' + item.hours;
+            metaRow.appendChild(hoursPill);
+          }
+          const qtyPill = document.createElement('span');
+          qtyPill.className = 'pill';
+          qtyPill.innerHTML = '<strong>Qty</strong>' + (item.quantity || 1);
+          metaRow.appendChild(qtyPill);
+
+          const daysPill = document.createElement('span');
+          daysPill.className = 'pill';
+          const daysValue = Number.isFinite(item.daysInStock)
+            ? item.daysInStock
+            : '';
+          daysPill.innerHTML = '<strong>Days</strong>' + (daysValue === '' ? '—' : daysValue);
+          metaRow.appendChild(daysPill);
+
+          if (item.stockNumber) {
+            const stockPill = document.createElement('span');
+            stockPill.className = 'pill';
+            stockPill.innerHTML = '<strong>Stock</strong>' + item.stockNumber;
+            metaRow.appendChild(stockPill);
+          }
+
+          body.appendChild(metaRow);
+
+          card.appendChild(imgWrapper);
+          card.appendChild(body);
+
+          card.addEventListener('click', () => openModal(item));
+
+          stockGrid.appendChild(card);
+        });
+      }
+
+      function openModal(item) {
+        modalRoot.innerHTML = '';
+        modalRoot.style.display = 'block';
+
+        const backdrop = document.createElement('div');
+        backdrop.className = 'modal-backdrop';
+
+        const modal = document.createElement('div');
+        modal.className = 'modal';
+
+        const imgSide = document.createElement('div');
+        imgSide.className = 'modal-img';
+        const imgInner = document.createElement('div');
+        imgInner.className = 'modal-img-inner';
+
+        const images = [];
+        const machineUrl = buildImageUrl(item.machineImagePath || item.imagePath || '');
+        if (machineUrl) {
+          images.push({
+            src: machineUrl,
+            alt: (item.make || '') + ' ' + (item.model || '') + ' machine photo',
+            label: 'Machine photo',
+          });
+        }
+        const vinUrl = item.vinImagePath ? buildImageUrl(item.vinImagePath) : '';
+        if (vinUrl) {
+          images.push({
+            src: vinUrl,
+            alt: (item.make || '') + ' ' + (item.model || '') + ' VIN photo',
+            label: 'VIN photo',
+          });
+        }
+
+        if (!images.length) {
+          images.push({
+            src:
+              'data:image/svg+xml;charset=utf-8,' +
+              encodeURIComponent(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="100%" height="100%" fill="#020617"/><text x="50%" y="50%" fill="#4b5563" font-size="16" text-anchor="middle">No image</text></svg>',
+              ),
+            alt: 'No image',
+            label: 'No image',
+          });
+        }
+
+        const mainImg = document.createElement('img');
+        const imgCaption = document.createElement('div');
+        imgCaption.style.position = 'absolute';
+        imgCaption.style.bottom = '0.75rem';
+        imgCaption.style.left = '0.75rem';
+        imgCaption.style.padding = '0.15rem 0.6rem';
+        imgCaption.style.borderRadius = '999px';
+        imgCaption.style.fontSize = '0.7rem';
+        imgCaption.style.background = 'rgba(15,23,42,0.85)';
+        imgCaption.style.color = '#e5e7eb';
+        imgCaption.style.border = '1px solid #1f2937';
+
+        // Open on machine photo first by default.
+        let currentImageIndex = 0;
+        function updateImage() {
+          const cfg = images[currentImageIndex];
+          mainImg.src = cfg.src;
+          mainImg.alt = cfg.alt;
+          if (images.length > 1) {
+            imgCaption.textContent = cfg.label + ' (' + (currentImageIndex + 1) + '/' + images.length + ')';
+            imgCaption.style.display = 'inline-block';
+          } else {
+            imgCaption.textContent = cfg.label;
+            imgCaption.style.display = 'inline-block';
+          }
+        }
+
+        updateImage();
+        imgInner.appendChild(mainImg);
+        imgInner.appendChild(imgCaption);
+
+        if (images.length > 1) {
+          const prevBtn = document.createElement('button');
+          prevBtn.textContent = '<';
+          prevBtn.style.position = 'absolute';
+          prevBtn.style.top = '50%';
+          prevBtn.style.left = '0.5rem';
+          prevBtn.style.transform = 'translateY(-50%)';
+          prevBtn.style.border = 'none';
+          prevBtn.style.background = 'rgba(15,23,42,0.8)';
+          prevBtn.style.color = '#e5e7eb';
+          prevBtn.style.borderRadius = '999px';
+          prevBtn.style.width = '28px';
+          prevBtn.style.height = '28px';
+          prevBtn.style.cursor = 'pointer';
+
+          const nextBtn = document.createElement('button');
+          nextBtn.textContent = '>';
+          nextBtn.style.position = 'absolute';
+          nextBtn.style.top = '50%';
+          nextBtn.style.right = '0.5rem';
+          nextBtn.style.transform = 'translateY(-50%)';
+          nextBtn.style.border = 'none';
+          nextBtn.style.background = 'rgba(15,23,42,0.8)';
+          nextBtn.style.color = '#e5e7eb';
+          nextBtn.style.borderRadius = '999px';
+          nextBtn.style.width = '28px';
+          nextBtn.style.height = '28px';
+          nextBtn.style.cursor = 'pointer';
+
+          prevBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            currentImageIndex = (currentImageIndex - 1 + images.length) % images.length;
+            updateImage();
+          });
+
+          nextBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            currentImageIndex = (currentImageIndex + 1) % images.length;
+            updateImage();
+          });
+
+          imgInner.appendChild(prevBtn);
+          imgInner.appendChild(nextBtn);
+        }
+
+        imgSide.appendChild(imgInner);
+
+        const content = document.createElement('div');
+        content.className = 'modal-content';
+
+        const header = document.createElement('div');
+        header.className = 'modal-header';
+
+        const titleWrap = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 'modal-title';
+        title.textContent = (item.make || 'Unknown make') + ' ' + (item.model || '');
+        const ownerPill = document.createElement('div');
+        const ownerUpper = String(item.owner || '').toUpperCase();
+        ownerPill.className =
+          'badge-owner-large ' + (ownerUpper === 'WH' ? 'wh' : ownerUpper === 'NEMCONS' ? 'cons' : 'nem');
+        ownerPill.innerHTML =
+          (ownerUpper === 'NEMCONS' ? 'NEM Cons' : ownerUpper) +
+          ' <small>' +
+          ownerLabel(item.owner) +
+          '</small>';
+
+        titleWrap.appendChild(title);
+        titleWrap.appendChild(ownerPill);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.className = 'modal-close';
+        closeBtn.innerHTML = '&times;';
+        closeBtn.addEventListener('click', closeModal);
+
+        header.appendChild(titleWrap);
+        header.appendChild(closeBtn);
+
+        const details = document.createElement('div');
+
+        const fields = [
+          ['Make', item.make || '—'],
+          ['Model', item.model || '—'],
+          ['Hours', item.hours || '—'],
+          ['Quantity', item.quantity || 1],
+          ['VIN number', item.vin || '—'],
+          ['Owner', ownerLabel(item.owner)],
+          ['Created', formatDate(item.createdAt)],
+        ];
+
+        fields.forEach(([label, value]) => {
+          const row = document.createElement('div');
+          row.className = 'detail-row';
+          const left = document.createElement('span');
+          left.textContent = label;
+          const right = document.createElement('span');
+          right.textContent = value;
+          row.appendChild(left);
+          row.appendChild(right);
+          details.appendChild(row);
+        });
+
+        // VIN photo preview inside the details pane
+        if (item.vinImagePath) {
+          const vinRow = document.createElement('div');
+          vinRow.className = 'detail-row';
+          const vinLabel = document.createElement('span');
+          vinLabel.textContent = 'VIN photo';
+          const vinImg = document.createElement('img');
+          vinImg.src = buildImageUrl(item.vinImagePath);
+          vinImg.alt = (item.make || '') + ' ' + (item.model || '') + ' VIN photo';
+          vinImg.style.maxHeight = '120px';
+          vinImg.style.borderRadius = '0.5rem';
+          vinImg.style.border = '1px solid #1f2937';
+          vinRow.appendChild(vinLabel);
+          vinRow.appendChild(vinImg);
+          details.appendChild(vinRow);
+        }
+
+        content.appendChild(header);
+        content.appendChild(details);
+
+        if (item.notes) {
+          const notes = document.createElement('div');
+          notes.className = 'detail-notes';
+          notes.textContent = item.notes;
+          content.appendChild(notes);
+        }
+
+        const hint = document.createElement('div');
+        hint.className = 'admin-hint';
+        hint.innerHTML =
+          'Admin: capture from yard stock takes via <code>POST /api/stock</code> or edit <code>stock-data.json</code>.';
+        content.appendChild(hint);
+
+        modal.appendChild(imgSide);
+        modal.appendChild(content);
+        backdrop.appendChild(modal);
+
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) closeModal();
+        });
+
+        modalRoot.appendChild(backdrop);
+      }
+
+      function closeModal() {
+        modalRoot.style.display = 'none';
+        modalRoot.innerHTML = '';
+      }
+
+      async function loadStock(ownerFilter) {
+        const url =
+          ownerFilter && ownerFilter !== 'all'
+            ? '/api/stock?owner=' + encodeURIComponent(ownerFilter)
+            : '/api/stock';
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('Failed to load stock');
+          const data = await res.json();
+          stockItems = Array.isArray(data) ? data : [];
+
+          stockItems.sort((a, b) => {
+            const da = new Date(a.createdAt || 0).getTime();
+            const db = new Date(b.createdAt || 0).getTime();
+            return da - db;
+          });
+
+          renderSummary();
+          renderGrid();
+        } catch (err) {
+          console.error(err);
+          summaryEl.textContent = 'Could not load stock from the server.';
+          stockItems = [];
+          renderGrid();
+        }
+      }
+
+      filterGroup.addEventListener('click', (e) => {
+        const btn = e.target.closest('.filter-button');
+        if (!btn) return;
+        const owner = btn.getAttribute('data-owner');
+        if (!owner) return;
+        currentOwnerFilter = owner;
+
+        Array.from(filterGroup.querySelectorAll('.filter-button')).forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+
+        loadStock(owner === 'all' ? '' : owner);
+      });
+
+      if (sortGroup) {
+        sortGroup.addEventListener('click', (e) => {
+          const btn = e.target.closest('.filter-button');
+          if (!btn) return;
+          const nextSort = btn.getAttribute('data-sort');
+          if (!nextSort) return;
+          sortOrder = nextSort;
+
+          Array.from(sortGroup.querySelectorAll('.filter-button')).forEach((b) => {
+            b.classList.toggle('active', b === btn);
+          });
+
+          renderSummary();
+          renderGrid();
+        });
+      }
+
+      if (searchInput) {
+        searchInput.addEventListener('input', () => {
+          searchTerm = searchInput.value;
+          if (searchClearBtn) {
+            searchClearBtn.style.display = searchTerm ? 'block' : 'none';
+          }
+          renderSummary();
+          renderGrid();
+        });
+      }
+
+      if (searchClearBtn) {
+        searchClearBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          searchTerm = '';
+          searchInput.value = '';
+          searchClearBtn.style.display = 'none';
+          renderSummary();
+          renderGrid();
+        });
+      }
+
+      if (searchClearBtn) {
+        searchClearBtn.style.display = 'none';
+      }
+
+      loadStock('');
+    </script>
+  </body>
+  </html>
+
+
