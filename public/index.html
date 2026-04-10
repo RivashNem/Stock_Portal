@@ -102,7 +102,7 @@
         padding-right: 2.0rem;
       }
       .search-input {
-        width: 85%;
+        width: 100%;
         background: #020617;
         border: 1px solid #1f2937;
         border-radius: 999px;
@@ -526,6 +526,18 @@
         return '/images/' + imagePath;
       }
 
+      function buildThumbImageUrl(imagePath) {
+        if (!imagePath) return '';
+        if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
+          return imagePath;
+        }
+        imagePath = imagePath.replace(/\\/g, '/');
+        while (imagePath.startsWith('/')) {
+          imagePath = imagePath.slice(1);
+        }
+        return '/images/.thumbs/' + imagePath;
+      }
+
       function renderSummary() {
         const filteredItems = getSortedFilteredItems();
         const total = filteredItems.length;
@@ -557,8 +569,17 @@
           imgWrapper.className = 'card-img-wrapper';
 
           const img = document.createElement('img');
-          const imgUrl = buildImageUrl(item.machineImagePath || item.imagePath || '');
-          img.src = imgUrl || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"300\"><rect width=\"100%\" height=\"100%\" fill=\"#020617\"/><text x=\"50%\" y=\"50%\" fill=\"#4b5563\" font-size=\"16\" text-anchor=\"middle\">No image</text></svg>');
+          const fullImgUrl = buildImageUrl(item.machineImagePath || item.imagePath || '');
+          const thumbImgUrl = buildThumbImageUrl(item.machineImagePath || item.imagePath || '');
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          img.fetchPriority = 'low';
+          img.src = thumbImgUrl || fullImgUrl || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"300\"><rect width=\"100%\" height=\"100%\" fill=\"#020617\"/><text x=\"50%\" y=\"50%\" fill=\"#4b5563\" font-size=\"16\" text-anchor=\"middle\">No image</text></svg>');
+          if (thumbImgUrl && fullImgUrl && thumbImgUrl !== fullImgUrl) {
+            img.addEventListener('error', () => {
+              if (img.src !== fullImgUrl) img.src = fullImgUrl;
+            }, { once: true });
+          }
           img.alt = (item.make || '') + ' ' + (item.model || '');
           imgWrapper.appendChild(img);
 
@@ -867,12 +888,6 @@
           if (!res.ok) throw new Error('Failed to load stock');
           const data = await res.json();
           stockItems = Array.isArray(data) ? data : [];
-
-          stockItems.sort((a, b) => {
-            const da = new Date(a.createdAt || 0).getTime();
-            const db = new Date(b.createdAt || 0).getTime();
-            return da - db;
-          });
 
           renderSummary();
           renderGrid();

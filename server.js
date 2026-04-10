@@ -15,8 +15,14 @@ app.use(cors());
 app.use(bodyParser.json());
 
 // Serve static files (images and frontend) from project root and public/
-app.use('/images', express.static(__dirname));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use('/images', express.static(__dirname, {
+  etag: true,
+  maxAge: '7d',
+}));
+app.use(express.static(path.join(__dirname, 'public'), {
+  etag: true,
+  maxAge: '1h',
+}));
 
 // Helper: load stock data
 function loadStock() {
